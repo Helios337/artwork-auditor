@@ -1,0 +1,149 @@
+export const API_BASE =
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+export type ArtworkPage = {
+  id: string;
+  page_number: number;
+  width_px: number;
+  height_px: number;
+  dpi: number | null;
+  storage_key: string;
+  has_native_text: boolean;
+  has_ocr_text: boolean;
+};
+
+export type Artwork = {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  content_hash: string;
+  page_count: number;
+  status: string;
+  category: string | null;
+  jurisdiction: string | null;
+  product_id: string | null;
+  created_at: string;
+  pages?: ArtworkPage[];
+};
+
+export type Rulebook = {
+  id: string;
+  title: string;
+  jurisdiction: string;
+  product_category: string | null;
+  source_filename: string;
+  content_hash: string;
+  status: string;
+  version: number;
+  created_at: string;
+  rule_count: number;
+  extraction_method: string | null;
+};
+
+export type AnalysisRun = {
+  id: string;
+  artwork_id: string;
+  status: string;
+  stage: string;
+  verdict: string | null;
+  error: string | null;
+  inputs_snapshot: Record<string, unknown>;
+  started_at: string | null;
+  finished_at: string | null;
+  created_at: string;
+};
+
+export type BBox = { x0: number; y0: number; x1: number; y1: number };
+
+export type Evidence = {
+  id: string;
+  artwork_page_id: string | null;
+  bbox: BBox | null;
+  snippet: string | null;
+  source_ref: string | null;
+};
+
+export type Finding = {
+  id: string;
+  analysis_run_id: string;
+  rule_id: string | null;
+  code: string;
+  title: string;
+  description: string;
+  expected: string | null;
+  detected: string | null;
+  severity: string;
+  confidence: number;
+  status: string;
+  recommended_fix: string | null;
+  evidence: Evidence[];
+  created_at: string;
+};
+
+export type FindingList = {
+  analysis_id: string;
+  verdict: string | null;
+  counts: Record<string, number>;
+  items: Finding[];
+};
+
+export type Check = {
+  code: string;
+  requirement: string;
+  category: string;
+  severity: string;
+  status: "pass" | "fail" | "needs_review" | "not_applicable";
+  finding_id: string | null;
+  source_document: string;
+  source_page: string | null;
+};
+
+export type ChecksResponse = {
+  analysis_id: string;
+  verdict: string | null;
+  summary: Record<string, number>;
+  items: Check[];
+};
+
+export type ChatCitation = {
+  finding_id: string | null;
+  code: string;
+  title: string;
+  status: string;
+  severity: string;
+  confidence: number | null;
+  source: string | null;
+};
+
+export type ChatAnswer = {
+  answer: string;
+  citations: ChatCitation[];
+};
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    cache: "no-store",
+    ...init,
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message =
+      body?.error?.message ?? body?.detail ?? `Request failed (${response.status})`;
+    throw new ApiError(message, response.status);
+  }
+  return response.json() as Promise<T>;
+}
+
+export function pageImageUrl(artworkId: string, pageNumber: number): string {
+  return `${API_BASE}/api/artwork/${artworkId}/pages/${pageNumber}/image`;
+}

@@ -1,0 +1,184 @@
+{
+  "title": "India Packaged Food - Controlled Sample Rulebook",
+  "jurisdiction": "IN",
+  "product_category": "food",
+  "notes": "Test fixture. Each rule cites a real source; parameters are simplified.",
+  "rules": [
+    {
+      "code": "LM-NETQTY-001",
+      "category": "mandatory_declaration",
+      "requirement": "Net quantity must be declared on the package.",
+      "source_document": "Legal Metrology (Packaged Commodities) Rules, 2011",
+      "source_page": "Rule 6(1)(b)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "critical",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "net_quantity"
+      }
+    },
+    {
+      "code": "LM-NETQTY-002",
+      "category": "specification_match",
+      "requirement": "Declared net quantity must match the approved specification.",
+      "source_document": "Internal: Approved Product Specification",
+      "source_page": "Spec v1",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "critical",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "net_quantity",
+        "compare": "spec"
+      }
+    },
+    {
+      "code": "LM-MRP-001",
+      "category": "mandatory_declaration",
+      "requirement": "Retail sale price must be declared.",
+      "source_document": "Legal Metrology (Packaged Commodities) Rules, 2011",
+      "source_page": "Rule 6(1)(e)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "high",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "mrp"
+      }
+    },
+    {
+      "code": "LM-MFG-001",
+      "category": "mandatory_declaration",
+      "requirement": "Name and address of the manufacturer or packer must be declared.",
+      "source_document": "Legal Metrology (Packaged Commodities) Rules, 2011",
+      "source_page": "Rule 6(1)(a)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "high",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "manufacturer"
+      }
+    },
+    {
+      "code": "FSSAI-LIC-001",
+      "category": "mandatory_declaration",
+      "requirement": "FSSAI licence number must appear, 14 digits.",
+      "source_document": "FSS (Licensing and Registration) Regulations, 2011",
+      "source_page": "Schedule 4",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "critical",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "fssai_licence",
+        "pattern": "\\b\\d{14}\\b"
+      }
+    },
+    {
+      "code": "FSSAI-ING-001",
+      "category": "mandatory_declaration",
+      "requirement": "A list of ingredients must be declared.",
+      "source_document": "FSS (Labelling and Display) Regulations, 2020",
+      "source_page": "Regulation 5(1)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "critical",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "ingredients"
+      }
+    },
+    {
+      "code": "FSSAI-ALLERGEN-001",
+      "category": "mandatory_declaration",
+      "requirement": "Declared allergens must be called out separately.",
+      "source_document": "FSS (Labelling and Display) Regulations, 2020",
+      "source_page": "Regulation 5(3)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "critical",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "allergens"
+      }
+    },
+    {
+      "code": "FSSAI-NUTRI-001",
+      "category": "mandatory_declaration",
+      "requirement": "Nutritional information per 100 g must be declared.",
+      "source_document": "FSS (Labelling and Display) Regulations, 2020",
+      "source_page": "Regulation 5(2)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "high",
+      "validation_method": "deterministic",
+      "params": {
+        "field": "nutrition"
+      }
+    },
+    {
+      "code": "FSSAI-VEG-001",
+      "category": "regulatory_logo",
+      "requirement": "The vegetarian or non-vegetarian mark must be present.",
+      "source_document": "FSS (Labelling and Display) Regulations, 2020",
+      "source_page": "Regulation 5(4)",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "high",
+      "validation_method": "visual_measure",
+      "params": {
+        "logo": "veg_mark"
+      }
+    },
+    {
+      "code": "FSSAI-CLAIM-001",
+      "category": "marketing_claim",
+      "requirement": "A 'no added sugar' claim must not conflict with the ingredient list.",
+      "source_document": "FSS (Advertising and Claims) Regulations, 2018",
+      "source_page": "Schedule 1",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "high",
+      "validation_method": "semantic",
+      "params": {
+        "claim": "no added sugar",
+        "conflicts_with": [
+          "sugar",
+          "honey"
+        ]
+      }
+    },
+    {
+      "code": "LM-FONT-001",
+      "category": "typography",
+      "requirement": "Net quantity text must be at least 1.5 mm high.",
+      "source_document": "Legal Metrology (Packaged Commodities) Rules, 2011",
+      "source_page": "Rule 9",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "medium",
+      "validation_method": "visual_measure",
+      "params": {
+        "field": "net_quantity",
+        "min_height_mm": 1.5
+      }
+    },
+    {
+      "code": "BRAND-COLOR-001",
+      "category": "brand_colour",
+      "requirement": "The brand primary colour must be present on the pack.",
+      "source_document": "Internal: Brand Guidelines v2",
+      "source_page": "Section 3",
+      "jurisdiction": "IN",
+      "product_category": "food",
+      "severity": "low",
+      "validation_method": "visual_measure",
+      "params": {
+        "hex": "#0D3373",
+        "delta_e": 6
+      }
+    }
+  ]
+}

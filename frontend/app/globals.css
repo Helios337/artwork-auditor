@@ -1,0 +1,19 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Evidence highlight pulse, kept subtle so it does not fight the artwork. */
+@keyframes evidence-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+
+.evidence-box {
+  animation: evidence-pulse 2.4s ease-in-out infinite;
+}
