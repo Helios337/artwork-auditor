@@ -98,6 +98,10 @@ opens the UI through the Colab port proxy.
 The notebook asks for a GitHub token because the repository is private. Use a
 fine-grained token with read-only access.
 
+If the Colab badge cannot open the private repository directly, download the
+notebook and upload it to Colab, or open it from Colab's GitHub tab after
+authorizing the repository.
+
 ### Docker
 
 `docker-compose.yml` runs PostgreSQL with pgvector, Redis and MinIO. The API and
