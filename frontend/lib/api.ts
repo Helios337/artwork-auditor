@@ -1,5 +1,11 @@
-export const API_BASE =
-  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// Server components run in Node and need an absolute URL. The browser uses a
+// relative path so the same code works locally, in Docker and behind a tunnel.
+const SERVER_BASE = process.env.API_BASE_URL ?? "http://localhost:8000";
+const CLIENT_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
+
+function base(): string {
+  return typeof window === "undefined" ? SERVER_BASE : CLIENT_BASE;
+}
 
 export type ArtworkPage = {
   id: string;
@@ -131,7 +137,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${base()}${path}`, {
     cache: "no-store",
     ...init,
   });
@@ -145,5 +151,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export function pageImageUrl(artworkId: string, pageNumber: number): string {
-  return `${API_BASE}/api/artwork/${artworkId}/pages/${pageNumber}/image`;
+  // Always relative: the browser resolves it against the page origin, and Next
+  // proxies /api to the backend.
+  return `/api/artwork/${artworkId}/pages/${pageNumber}/image`;
 }

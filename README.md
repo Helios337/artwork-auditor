@@ -1,104 +1,114 @@
+<div align="center">
+
 # artwork-auditor
 
-AI-assisted decision support for packaging artwork launch readiness.
-It extracts declarations from artwork, checks them against approved rules and
-product specifications, and returns PASS / FAIL / NEEDS_REVIEW with evidence
-bounding boxes on the original artwork.
+**Is this packaging artwork ready to launch?**
 
-This is **not** an autonomous legal approval system. Human review is a required
-step for anything the engine cannot prove deterministically.
+AI-assisted review of packaging artwork against regulatory and company rules.
+Every finding carries evidence and a source. Anything the engine cannot prove is
+routed to a human instead of guessed.
 
-## Status
+[![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-15-000000?logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Tests](https://img.shields.io/badge/tests-69%20passing-brightgreen)](#tests)
+[![Status](https://img.shields.io/badge/status-verified%20on%20real%20artwork-blue)](#verified-on-a-real-carton)
 
-Phase 1 (foundation), Phase 2 (vision, native text) and Phase 4 (compliance
-engine) are implemented and verified against a real US carton. See
-`docs/ROADMAP.md`.
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Helios337/artwork-auditor/blob/main/notebooks/artwork_auditor_colab.ipynb)
 
-## Architecture
+</div>
+
+![Analysis workspace](docs/analysis.png)
+
+## Why this exists
+
+A design agency hands over final artwork. Before the company prints a million
+cartons, someone has to answer four questions:
+
+1. Is every required declaration present?
+2. Does the text match the approved product information?
+3. Are the numbers and claims internally consistent?
+4. Does it follow the rules for the country it ships to?
+
+That review is slow, repetitive and easy to get wrong. This tool does the
+mechanical part and shows its work, so a human can focus on judgement calls.
+
+## What it does
+
+| Capability | Detail |
+| --- | --- |
+| Reads artwork | PDF text layer with font name, size in points, colour and bounding box. Raster files are supported but flagged when unreadable. |
+| Reads visual facts | Barcode decoding (UPC-A and EAN-13), dominant colour palette in CIELAB, logo presence against a per-brand asset library. |
+| Reads rules | Rulebooks as PDF or Word. A structured block format is parsed deterministically; free-form documents are proposed as drafts by an LLM. |
+| Reads product data | Approved content sheets (xlsx) become a versioned product specification. |
+| Compares | 24 validators covering presence, format, spec match, numeric consistency, claims, allergens, typography, colour and layout. |
+| Explains | Every finding has expected vs detected, a description, a confidence, a source citation and a bounding box on the artwork. |
+| Distinguishes | Confirmed problems are `FAIL`. Ambiguous ones are `NEEDS_REVIEW`. Everything else is `PASS`, shown explicitly. |
+| Answers questions | A grounded assistant answers about any check, including ones that passed, and cites check codes. |
+
+## How it works
 
 ```
-backend/   FastAPI + SQLAlchemy + Alembic (modular monolith)
-frontend/  Next.js + TypeScript + Tailwind
-samples/   generated test artworks and the controlled sample rulebook
+upload artwork ──► render pages ──► extract text + visual facts
+                                          │
+upload rules   ──► parse / approve ──► deterministic validators
+                                          │
+approved spec  ──► version + hash ──► findings + evidence
+                                          │
+                                    PASS / FAIL / NEEDS_REVIEW
+                                          │
+                                    human review + Q&A
 ```
 
-The API and worker run natively. PostgreSQL, Redis and MinIO run in Docker
-Compose. PaddleOCR's official Docker images are x86_64 only, so containerising
-the worker on Apple Silicon is not supported; run it natively instead.
+The LLM never makes a compliance decision. It proposes draft rules and writes
+explanations. Every verdict comes from Python.
 
 ## Quick start
+
+### Local
 
 ```bash
 cp .env.example .env
 make up                 # postgres, redis, minio
-make install            # backend venv + deps
-make migrate            # create schema
-make run                # http://localhost:8000/docs
+make install            # backend venv + dependencies
+make migrate            # schema
+make run                # API on http://localhost:8000
 
-cd frontend && npm install && npm run dev   # http://localhost:3000
+cd frontend && npm install && npm run dev   # UI on http://localhost:3000
 ```
 
-Generate the sample artworks and rulebook:
+Load the sample data:
 
 ```bash
-cd backend && .venv/bin/python -m app.scripts.seed_samples
-```
-
-Audit the real Dancing Fish carton against its content sheet:
-
-```bash
-cd backend && .venv/bin/python -m app.scripts.ingest_real \
+cd backend
+.venv/bin/python -m app.scripts.seed_samples
+.venv/bin/python -m app.scripts.seed_company_rulebook --local
+.venv/bin/python -m app.scripts.ingest_real \
   --artwork ../samples/real/dancingfish_carton.pdf \
   --sheet ../samples/real/dancingfish_content_sheet.xlsx
 ```
 
-Generate and upload the internal company rulebook (DOCX + PDF):
+### Google Colab
 
-```bash
-cd backend && .venv/bin/python -m app.scripts.seed_company_rulebook --upload
-```
+Open [`notebooks/artwork_auditor_colab.ipynb`](notebooks/artwork_auditor_colab.ipynb)
+and run the cells. It uses SQLite, so no Postgres or Docker is needed, and it
+opens the UI through the Colab port proxy.
 
-Run tests:
+The notebook asks for a GitHub token because the repository is private. Use a
+fine-grained token with read-only access.
 
-```bash
-make test
-```
+### Docker
 
-## Brand assets (logo detection)
+`docker-compose.yml` runs PostgreSQL with pgvector, Redis and MinIO. The API and
+worker run natively, because PaddleOCR's Docker images are x86_64 only and this
+project targets Apple Silicon too.
 
-Logo detection is scaffolded but ships with no assets, because the brand and
-regulatory marks are proprietary. Drop PNG or JPG templates into
-`backend/var/brand_assets/logos/` and each file becomes a logo name: for
-example `usda_organic.png` becomes `usda_organic`, which a rule can reference
-with `"validator": "logo_present", "params": {"logo": "usda_organic"}`.
-Detection uses multi-scale normalised cross-correlation, so use a clean,
-front-on crop of the mark on a plain background. Until templates exist, every
-logo rule returns NEEDS_REVIEW with the reason "no logo asset library
-configured" rather than guessing. The same applies to brand colour: the check
-works today from the rendered page, but the palette must be supplied in the
-rule parameters (`"hex": "#5e3991", "delta_e": 8`).
+## Verified on a real carton
 
-## Rulebook documents
-
-Rulebooks can be uploaded as PDF or DOCX. Two ingestion paths exist. A document
-written in the `RULE <CODE>` block format is parsed deterministically, with no
-model involved. A free-form document is sent to the configured LLM, which
-proposes draft rules that must be approved before they can produce findings.
-Both paths land in `draft`; nothing is auto-approved.
-
-## Follow-up questions
-
-Each audit has a grounded assistant. It answers from the run's checks and
-findings only, cites check codes, and can answer about checks that passed as
-well as failures. With an LLM configured it generates the answer; without one a
-deterministic retrieval fallback answers from the same data, so the feature
-works offline.
-
-## Verified on real data
-
-`samples/real/` holds a real US granola carton (a dieline proof) and its content
-sheet. The engine runs 31 approved rules (20 US FDA/FPLA, 11 company) and
-returns FAIL with 19 findings: 10 confirmed, 9 routed to review.
+`samples/real/` contains a real US granola carton (a dieline proof) and its
+content sheet. The engine runs 31 approved rules and returns **FAIL** with 19
+findings: 10 confirmed, 9 routed to review.
 
 | Severity | Rule | Finding |
 | --- | --- | --- |
@@ -107,45 +117,106 @@ returns FAIL with 19 findings: 10 confirmed, 9 routed to review.
 | high | SPEC-ING-001 | Artwork adds walnuts, flax, pumpkin seeds, strawberries; honey 1% vs 9% |
 | high | FDA-ALLERGEN-001 | "May Contain" used for allergens that are ingredients |
 | high | FDA-NUTR-002 | Serving size "85" has no unit |
-| high | FDA-NUTR-004 | 10 of 11 %DV values do not match the declared amounts |
+| high | FDA-NUTR-004 | 10 of 11 %DV values contradict the declared amounts |
 | high | FDA-NUTR-005 | EU "Typical Values per 100g" panel on a US pack |
 | high | FDA-NUTR-006 | Macros imply 535 kcal, panel declares 166 kcal |
 | high | FDA-CLAIM-001 | "No Added Sugar" with honey and coconut sugar |
 | high | FDA-MFG-001 | Manufacturer name with no place of business |
 | high | FDA-ART-001 | File is a dieline proof, not final art |
-| high | MKT-001 | Company rulebook repeats the no-added-sugar conflict |
 | high | MKT-002 | Organic claim without a verified USDA seal |
-| high | BRAND-LOGO-001 | Primary logo not verifiable (no asset library) |
-| high | REG-LOGO-001/002 | USDA and vegan marks not verifiable |
 | medium | FDA-NUTR-003 | 8 servings x 85 does not reconcile with 480g |
 | medium | FDA-NUTR-007 | Macros total 115g for an 85-unit serving |
-| medium | REG-LOGO-003 | Recycling mark not verifiable |
 
-Checks that passed include the net quantity matching the spec, the 4.36 mm type
-size, ingredient and nutrition presence, the statement of identity, the brand
-name, the brand purple `#5e3991`, and the barcode: it decoded as
-`0120000000036` (EAN-13) with a valid check digit matching the approved UPC.
+Checks that **passed**: net quantity matches the spec, the 4.36 mm type size,
+ingredient and nutrition presence, statement of identity, brand name, brand
+purple `#5e3991`, and the barcode, which decoded as `0120000000036` (EAN-13)
+with a valid check digit matching the approved UPC.
 
 The content sheet's own reviewer notes independently flag the allergen wording
-and the serving-size ambiguity, which is a useful sanity check on the engine.
+and the serving-size ambiguity. The engine reached the same conclusions and
+routed both to review.
+
+## Rulebooks
+
+A rulebook is a document, not code. The deterministic format is readable in Word
+and in a PDF:
+
+```
+RULE BRAND-LOGO-001
+category: brand
+severity: high
+validator: logo_present
+params: {"logo": "primary_logo", "min_width_mm": 20}
+requirement: The primary brand logo must appear on the front panel.
+source: Brand Guidelines v2
+page: Section 3.1
+```
+
+Upload it as PDF or DOCX. Rules land as `draft` and cannot produce findings
+until a human approves the rulebook. Free-form documents go through the
+configured LLM, which proposes drafts with the same approval gate.
+
+## Architecture
+
+```
+backend/
+  app/
+    api/            REST endpoints
+    vision/         PDF render, OCR hooks, barcode, colour, logos
+    extraction/     text and visual field extraction, LLM client
+    ingestion/      content sheets, rulebook documents
+    rules/          validators and the compliance engine
+    review/         human decisions and verdict aggregation
+    services/       artwork, analysis, checks, chat, reports
+    models/         SQLAlchemy schema
+    tests/          69 tests, including a real-artwork regression
+frontend/
+  app/              dashboard, upload, rulebooks, audits, workspace
+  components/       viewer, findings, checks, chat, UI kit
+samples/
+  real/             the real carton and content sheet
+  rulebooks/        the company rulebook in DOCX and PDF
+notebooks/          Colab runner
+```
 
 ## Design decisions
 
 | Decision | Choice | Why |
 | --- | --- | --- |
-| v1 jurisdiction | India: FSSAI + Legal Metrology | Stated first in the brief; rules are well documented |
-| v1 category | Packaged food | Highest declaration density, clearest rule set |
-| Artwork types | Vector PDF primary, raster secondary | Physical font size is only measurable from vector PDFs |
-| Tenancy | Single tenant | No auth requirement in v1; reviewer identified by header |
-| Async jobs | DB status row + in-process runner | Celery adds infra without benefit until analysis is slow |
-| Rule retrieval | Deterministic SQL filters | Rules number in the dozens; vector search is for chat only |
-| LLM role | Extraction assist and explanations | Never the final compliance decision |
-| Confidence | Deterministic signals, not model self-report | LLM confidence numbers are fake precision |
+| Verdict authority | Python validators | An LLM cannot be audited or cross-examined |
+| Rule approval | Human gate | AI-proposed rules must never auto-activate |
+| Confidence | Deterministic signals | Model self-reported confidence is fake precision |
+| Ambiguity | Route to review | A false FAIL destroys trust faster than a missed one |
+| Typography | PDF font metadata only | Physical size is unknowable from a photo |
+| Rule retrieval | SQL filters | Rules number in the dozens; vector search is for chat |
+| Async jobs | DB status row | Celery adds infra without benefit at this scale |
+| API access | Same-origin proxy | Works locally, in Docker and behind a Colab tunnel |
 
-## What the engine will not do
+## Limitations
 
-- Claim a physical font size from a photograph without a known scale.
-- Invent a legal citation. Rules are proposed by AI only as drafts and must be
-  approved by a human before they can produce findings.
-- Return PASS for a rule whose validation method is semantic or visual_measure.
-  Those can only return NEEDS_REVIEW.
+- **No OCR yet.** The pipeline reads the PDF text layer. A flattened or scanned
+  artwork returns one `NEEDS_REVIEW` finding instead of a cascade of false
+  "missing" failures. OCR is the next milestone.
+- **Logo detection is scaffolded.** No brand assets ship with the repo, so logo
+  rules return `NEEDS_REVIEW` until templates are added to
+  `backend/var/brand_assets/logos/`.
+- **Colour is sampled from the whole page**, not restricted to vector fills.
+- **No authentication.** Reviewer identity comes from the request body.
+- **No golden evaluation set.** The real-artwork test is a regression test, not
+  a measured accuracy benchmark.
+
+## Tests
+
+```bash
+make test        # 69 backend tests
+make lint        # ruff
+cd frontend && npx tsc --noEmit
+```
+
+## Roadmap
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for phase status and known gaps.
+
+## License
+
+Proprietary. All rights reserved.

@@ -219,9 +219,40 @@ def upload(path: Path, api: str) -> None:
     )
 
 
+def upload_local(path: Path) -> None:
+    """Create and approve the rulebook directly in the database, no API needed."""
+    from sqlalchemy import select
+
+    from app.core.db import SessionLocal
+    from app.core.storage import get_storage
+    from app.models.rulebook import Rulebook
+    from app.schemas.rulebook import RulebookUploadMeta
+    from app.services import rulebook_service
+
+    data = path.read_bytes()
+    with SessionLocal() as db:
+        existing = db.scalar(select(Rulebook).where(Rulebook.title == TITLE))
+        if existing is not None:
+            print(f"rulebook already exists: {existing.id}")
+            return
+        rulebook = rulebook_service.create_rulebook(
+            db,
+            get_storage(),
+            data=data,
+            filename=path.name,
+            meta=RulebookUploadMeta(
+                title=TITLE, jurisdiction="US", product_category="food"
+            ),
+        )
+        count, method = rulebook_service.ingest_rules_from_document(db, rulebook, data)
+        rulebook_service.approve_rulebook(db, rulebook.id)
+        print(f"created {rulebook.id}: {count} rules ({method}), approved")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--upload", action="store_true")
+    parser.add_argument("--local", action="store_true")
     parser.add_argument("--api", default="http://localhost:8000")
     args = parser.parse_args()
 
@@ -229,7 +260,9 @@ def main() -> None:
     pdf_path = write_pdf()
     print(f"wrote {docx_path}")
     print(f"wrote {pdf_path}")
-    if args.upload:
+    if args.local:
+        upload_local(docx_path)
+    elif args.upload:
         upload(docx_path, args.api)
 
 
