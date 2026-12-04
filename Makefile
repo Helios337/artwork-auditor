@@ -12,6 +12,9 @@ logs:
 install:
 	cd backend && python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
+install-ocr:
+	cd backend && .venv/bin/pip install -e ".[dev,ocr]"
+
 migrate:
 	cd backend && .venv/bin/alembic upgrade head
 

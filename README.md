@@ -71,7 +71,8 @@ explanations. Every verdict comes from Python.
 ```bash
 cp .env.example .env
 make up                 # postgres, redis, minio
-make install            # backend venv + dependencies
+make install            # backend venv + dev dependencies
+make install-ocr        # optional: PaddleOCR for raster artwork
 make migrate            # schema
 make run                # API on http://localhost:8000
 
