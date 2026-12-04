@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     s3_secret_key: str | None = None
     s3_region: str = "us-east-1"
 
-    max_upload_mb: int = 50
+    max_upload_mb: int = 100
     allowed_artwork_types: str = "application/pdf,image/png,image/jpeg"
     cors_origins: str = "http://localhost:3000"
 

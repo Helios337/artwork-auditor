@@ -286,7 +286,24 @@ def ingredients_match_spec(rule: RuleSpec, ex: Extraction, spec: dict) -> list[F
     artwork = ex.fields.get("ingredients")
     if not artwork or not artwork.value:
         return []
-    approved_tokens = _ingredient_tokens(spec.get("ingredients"))
+    approved = spec.get("ingredients")
+    if not approved:
+        return [
+            _review(
+                rule,
+                title="No approved specification linked",
+                description=(
+                    "The artwork has an ingredient list, but no approved product "
+                    "specification is linked to this audit, so it cannot be compared."
+                ),
+                expected="An approved product specification with an ingredient list.",
+                detected="Not linked",
+                confidence=0.9,
+                recommended_fix="Link the artwork to a product with an approved specification.",
+                evidence=_evidence(artwork),
+            )
+        ]
+    approved_tokens = _ingredient_tokens(approved)
     artwork_tokens = _ingredient_tokens(artwork.value)
     added = sorted(artwork_tokens - approved_tokens)
     removed = sorted(approved_tokens - artwork_tokens)
