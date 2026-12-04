@@ -43,6 +43,8 @@ mechanical part and shows its work, so a human can focus on judgement calls.
 | Reads rules | Rulebooks as PDF or Word. A structured block format is parsed deterministically; free-form documents are proposed as drafts by an LLM. |
 | Reads product data | Approved content sheets (xlsx) become a versioned product specification. |
 | Compares | 24 validators covering presence, format, spec match, numeric consistency, claims, allergens, typography, colour and layout. |
+| Compares to the spec | Field-by-field comparison of net quantity, product name, brand, ingredients, allergens, claims and nutrition, with approved versus printed values and the delta. |
+| Reports | Generates a PDF with the summary, specification comparison, findings and evidence pages, hashed so the exact report is auditable. |
 | Explains | Every finding has expected vs detected, a description, a confidence, a source citation and a bounding box on the artwork. |
 | Distinguishes | Confirmed problems are `FAIL`. Ambiguous ones are `NEEDS_REVIEW`. Everything else is `PASS`, shown explicitly. |
 | Answers questions | A grounded assistant answers about any check, including ones that passed, and cites check codes. |

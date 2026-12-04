@@ -99,18 +99,21 @@ Remaining:
 - Revalidation of affected findings after a review decision.
 - Audit log writes for every state change.
 
-## Phase 7 - Frontend and reports (partially done)
+## Phase 7 - Frontend and reports (done for the demo)
 
 Done:
 - Dashboard, upload, rulebook manager, audit list, analysis workspace,
   artwork viewer with zoom, finding cards, review actions, checks panel.
+- Specification comparison panel: approved versus printed, with deltas.
+- PDF report generation with summary, comparison, findings and evidence
+  pages, stored and hashed.
 - Grounded follow-up assistant over checks and findings, with citations, that
   works with or without an LLM.
 
 Remaining:
 - Product specification editor and content-sheet upload in the UI.
-- PDF report generation.
 - Auth and reviewer identity.
+- Report templates per customer.
 
 ## Known gaps
 

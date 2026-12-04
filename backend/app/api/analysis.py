@@ -13,6 +13,8 @@ from app.schemas.analysis import (
     AnalysisRunRequest,
     CheckOut,
     ChecksResponse,
+    CompareResponse,
+    ComparisonRowOut,
 )
 from app.services import analysis_service, check_service
 
@@ -62,6 +64,26 @@ def get_checks(run_id: uuid.UUID, db: DbSession) -> ChecksResponse:
         verdict=run.verdict,
         summary=check_service.summarise(checks),
         items=[CheckOut(**check) for check in checks],
+    )
+
+
+@router.get("/{run_id}/compare", response_model=CompareResponse)
+def get_comparison(run_id: uuid.UUID, db: DbSession) -> CompareResponse:
+    run = db.get(AnalysisRun, run_id)
+    if run is None:
+        raise NotFoundError("Analysis run not found")
+
+    rows = run.inputs_snapshot.get("comparison") or []
+    summary = {"match": 0, "mismatch": 0, "missing": 0, "not_linked": 0}
+    for row in rows:
+        status = row.get("status", "not_linked")
+        summary[status] = summary.get(status, 0) + 1
+
+    return CompareResponse(
+        analysis_id=run_id,
+        linked=bool(run.spec_id),
+        summary=summary,
+        items=[ComparisonRowOut(**row) for row in rows],
     )
 
 

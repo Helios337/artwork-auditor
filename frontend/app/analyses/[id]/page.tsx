@@ -4,7 +4,9 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { ArtworkViewer } from "@/components/artwork-viewer";
 import { ChatPanel } from "@/components/chat-panel";
 import { ChecksPanel } from "@/components/checks-panel";
+import { ComparePanel } from "@/components/compare-panel";
 import { FindingList } from "@/components/finding-list";
+import { ReportPanel } from "@/components/report-panel";
 import { StatusBadge, VerdictBadge } from "@/components/status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,7 +14,9 @@ import {
   type AnalysisRun,
   type Artwork,
   type ChecksResponse,
+  type CompareResponse,
   type FindingList as FindingListType,
+  type Report,
 } from "@/lib/api";
 import { formatDate } from "@/lib/utils";
 
@@ -43,14 +47,25 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
     notFound();
   }
 
-  const [artwork, findings, checks] = await Promise.all([
+  const [artwork, findings, checks, comparison, report] = await Promise.all([
     api<Artwork>(`/api/artwork/${run.artwork_id}`).catch(() => null),
     api<FindingListType>(`/api/findings/${id}`).catch(() => null),
     api<ChecksResponse>(`/api/analysis/${id}/checks`).catch(() => null),
+    api<CompareResponse>(`/api/analysis/${id}/compare`).catch(() => null),
+    api<Report>(`/api/reports/${id}`).catch(() => null),
   ]);
 
   const current = stageIndex(run.stage);
   const pending = run.status === "queued" || run.status === "running";
+  const finished = run.status === "succeeded";
+
+  const steps = [
+    { label: "Process", done: finished, active: !finished && current === 0 },
+    { label: "Extract", done: finished, active: !finished && current === 1 },
+    { label: "Rules", done: finished, active: !finished && current === 2 },
+    { label: "Compare", done: finished && !!comparison?.linked, active: false },
+    { label: "Report", done: !!report, active: false },
+  ];
 
   return (
     <div className="space-y-8">
@@ -81,12 +96,10 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
       <Card>
         <CardContent>
           <ol className="flex flex-wrap items-center gap-3 text-xs">
-            {STAGES.map((stage, index) => {
-              const done = run.stage === "complete" ? index < 3 : index < current;
-              const active = run.stage !== "complete" && index === current;
-              const state = done ? "done" : active ? "active" : "todo";
+            {steps.map((step, index) => {
+              const state = step.done ? "done" : step.active ? "active" : "todo";
               return (
-                <li key={stage.key} className="flex items-center gap-2">
+                <li key={step.label} className="flex items-center gap-2">
                   <span
                     className={
                       state === "done"
@@ -99,9 +112,9 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
                     {index + 1}
                   </span>
                   <span className={state === "todo" ? "text-slate-400" : "text-slate-700"}>
-                    {stage.label}
+                    {step.label}
                   </span>
-                  {index < STAGES.length - 1 ? (
+                  {index < steps.length - 1 ? (
                     <span className="mx-1 h-px w-6 bg-slate-200" />
                   ) : null}
                 </li>
@@ -110,8 +123,7 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
           </ol>
           <p className="mt-3 text-xs text-slate-500">
             Current stage: <span className="font-medium text-slate-700">{run.stage}</span>.
-            Process, Extract and Rules are implemented. Compare and Report land in
-            later phases.
+            Compare needs a linked specification. Report is generated on demand.
           </p>
         </CardContent>
       </Card>
@@ -155,6 +167,10 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
       </section>
 
       {checks ? <ChecksPanel checks={checks} /> : null}
+
+      {comparison ? <ComparePanel comparison={comparison} /> : null}
+
+      <ReportPanel analysisId={id} initialReport={report} />
 
       <ChatPanel analysisId={id} />
     </div>

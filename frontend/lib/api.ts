@@ -113,6 +113,31 @@ export type ChecksResponse = {
   items: Check[];
 };
 
+export type ComparisonRow = {
+  field: string;
+  label: string;
+  expected: string | null;
+  detected: string | null;
+  status: "match" | "mismatch" | "missing" | "not_linked";
+  note: string | null;
+};
+
+export type CompareResponse = {
+  analysis_id: string;
+  linked: boolean;
+  summary: Record<string, number>;
+  items: ComparisonRow[];
+};
+
+export type Report = {
+  id: string;
+  analysis_run_id: string;
+  format: string;
+  content_hash: string;
+  created_at: string;
+  download_url: string | null;
+};
+
 export type ChatCitation = {
   finding_id: string | null;
   code: string;

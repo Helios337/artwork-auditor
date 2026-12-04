@@ -1,10 +1,12 @@
 import hashlib
 import logging
 import uuid
+from dataclasses import asdict
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
+from app.comparison.product_comparator import compare
 from app.core.config import settings
 from app.core.errors import NotFoundError
 from app.core.storage import get_storage
@@ -262,6 +264,8 @@ def process_run(run_id: uuid.UUID) -> None:
                 if spec is not None:
                     spec_data = spec.data or {}
 
+            comparison_rows = [asdict(row) for row in compare(extraction, spec_data)]
+
             rule_ids = [uuid.UUID(rid) for rid in run.inputs_snapshot.get("rule_ids", [])]
             rules = list(db.scalars(select(Rule).where(Rule.id.in_(rule_ids)))) if rule_ids else []
             result = evaluate(extraction, spec_data, rules)
@@ -337,6 +341,7 @@ def process_run(run_id: uuid.UUID) -> None:
                 "skipped": result.skipped,
                 "findings": len(result.findings),
                 "ocr_pages": ocr_pages,
+                "comparison": comparison_rows,
             }
             run.stage = "complete"
             run.verdict = verdict

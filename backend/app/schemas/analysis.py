@@ -35,6 +35,22 @@ class AnalysisRunDetail(AnalysisRunOut):
     finding_counts: dict[str, int] = {}
 
 
+class ComparisonRowOut(BaseModel):
+    field: str
+    label: str
+    expected: str | None = None
+    detected: str | None = None
+    status: str
+    note: str | None = None
+
+
+class CompareResponse(BaseModel):
+    analysis_id: uuid.UUID
+    linked: bool
+    summary: dict[str, int]
+    items: list[ComparisonRowOut]
+
+
 class AnalysisRunRequest(BaseModel):
     spec_id: uuid.UUID | None = None
     rulebook_ids: list[uuid.UUID] | None = None
