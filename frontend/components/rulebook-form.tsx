@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label, Select } from "@/components/ui/input";
+import { FileDropzone } from "@/components/file-dropzone";
 import { api, type Rulebook } from "@/lib/api";
 
 const CATEGORIES = ["food", "beverage", "cosmetic", "pharma"];
@@ -33,9 +36,8 @@ function parseRules(raw: string): RulePayload[] {
 
 export function RulebookForm() {
   const router = useRouter();
-  const pdfRef = useRef<HTMLInputElement>(null);
-  const rulesRef = useRef<HTMLInputElement>(null);
-  const [selected, setSelected] = useState<File[]>([]);
+  const [sources, setSources] = useState<File[]>([]);
+  const [rulesFiles, setRulesFiles] = useState<File[]>([]);
   const [title, setTitle] = useState("");
   const [jurisdiction, setJurisdiction] = useState("US");
   const [category, setCategory] = useState("food");
@@ -46,8 +48,7 @@ export function RulebookForm() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const files = selected.length ? selected : Array.from(pdfRef.current?.files ?? []);
-    if (files.length === 0) {
+    if (sources.length === 0) {
       setError("Choose one or more PDF or Word rulebooks.");
       return;
     }
@@ -57,9 +58,9 @@ export function RulebookForm() {
     }
 
     let sharedRules: RulePayload[] | null = null;
-    const rulesFile = rulesRef.current?.files?.[0];
+    const rulesFile = rulesFiles[0];
     if (rulesFile) {
-      if (files.length > 1) {
+      if (sources.length > 1) {
         setError("Structured rules JSON can only be used with a single rulebook.");
         return;
       }
@@ -77,10 +78,9 @@ export function RulebookForm() {
     const finished: { title: string; id: string; ruleCount: number }[] = [];
     const failures: string[] = [];
 
-    for (const [index, file] of files.entries()) {
-      setProgress(`${index + 1} of ${files.length}: ${file.name}`);
-      const rulebookTitle =
-        files.length === 1 ? title.trim() : `${title.trim()} - ${file.name}`;
+    for (const [index, file] of sources.entries()) {
+      setProgress(`${index + 1} of ${sources.length}: ${file.name}`);
+      const rulebookTitle = sources.length === 1 ? title.trim() : `${title.trim()} - ${file.name}`;
       try {
         const form = new FormData();
         form.append("file", file);
@@ -120,23 +120,17 @@ export function RulebookForm() {
     setProgress(null);
     setPending(false);
     setCreated(finished);
-    if (failures.length) {
-      setError(failures.join("; "));
-    }
-    if (pdfRef.current) pdfRef.current.value = "";
-    if (rulesRef.current) rulesRef.current.value = "";
-    setSelected([]);
+    if (failures.length) setError(failures.join("; "));
+    setSources([]);
+    setRulesFiles([]);
     setTitle("");
     router.refresh();
   }
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Add rulebooks</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={submit} className="space-y-4">
+      <CardContent className="p-6">
+        <form onSubmit={submit} className="space-y-5">
           <div>
             <Label htmlFor="title">Title</Label>
             <Input
@@ -144,18 +138,21 @@ export function RulebookForm() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="FSSAI Labelling and Display Regulations"
+              disabled={pending}
             />
             <p className="mt-1 text-xs text-slate-500">
-              When you select several files, each rulebook is titled with the file name.
+              With several files, each rulebook is titled with its file name.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-4">
+
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="jurisdiction">Jurisdiction</Label>
               <Select
                 id="jurisdiction"
                 value={jurisdiction}
                 onChange={(e) => setJurisdiction(e.target.value)}
+                disabled={pending}
               >
                 <option value="IN">IN - India</option>
                 <option value="US">US - United States</option>
@@ -164,7 +161,12 @@ export function RulebookForm() {
             </div>
             <div>
               <Label htmlFor="category">Product category</Label>
-              <Select id="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              <Select
+                id="category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                disabled={pending}
+              >
                 {CATEGORIES.map((value) => (
                   <option key={value} value={value}>
                     {value}
@@ -173,68 +175,86 @@ export function RulebookForm() {
               </Select>
             </div>
           </div>
+
           <div>
-            <Label htmlFor="pdf">Source documents (PDF or Word, multiple allowed)</Label>
-            <Input
+            <Label>Source documents</Label>
+            <FileDropzone
               id="pdf"
-              ref={pdfRef}
-              type="file"
-              multiple
+              files={sources}
+              onFilesChange={setSources}
               accept="application/pdf,.docx"
-              className="h-auto py-2"
-              onChange={(event) => setSelected(Array.from(event.target.files ?? []))}
+              multiple
+              title="Drop rulebooks here"
+              description="PDF or Word. Select several to import them together."
+              disabled={pending}
             />
-            {selected.length > 0 ? (
-              <p className="mt-2 text-xs text-slate-600">
-                {selected.length} file{selected.length === 1 ? "" : "s"} selected:{" "}
-                {selected.map((file) => file.name).join(", ")}
-              </p>
-            ) : null}
           </div>
+
           <div>
-            <Label htmlFor="rules">Structured rules (JSON, optional, single rulebook only)</Label>
-            <Input
+            <Label>Structured rules (optional)</Label>
+            <FileDropzone
               id="rules"
-              ref={rulesRef}
-              type="file"
+              files={rulesFiles}
+              onFilesChange={setRulesFiles}
               accept="application/json"
-              className="h-auto py-2"
+              multiple={false}
+              title="Drop a rules JSON file"
+              description="Only for a single rulebook. Otherwise rules are read from the document."
+              hint="Use the RULE <CODE> block format for deterministic extraction."
+              disabled={pending}
             />
-            <p className="mt-1 text-xs text-slate-500">
-              Rules are extracted from the document automatically. Use the RULE
-              &lt;CODE&gt; block format for deterministic extraction; free-form
-              documents are sent to the configured LLM. Everything stays in draft
-              until a human approves the rulebook.
-            </p>
           </div>
 
           {error ? (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
+            <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{error}</span>
             </div>
           ) : null}
 
           {created.length > 0 ? (
-            <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm text-emerald-800">
-              <p className="font-medium">
-                {created.length} rulebook{created.length === 1 ? "" : "s"} uploaded as drafts.
+            <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+              <p className="flex items-center gap-2 font-medium">
+                <CheckCircle2 className="h-4 w-4" />
+                {created.length} rulebook{created.length === 1 ? "" : "s"} uploaded as drafts
               </p>
               <ul className="mt-2 space-y-1">
                 {created.map((item) => (
-                  <li key={item.id}>
-                    {item.title}{" "}
-                    <span className="text-xs">({item.ruleCount} rules)</span>
+                  <li key={item.id} className="flex items-center gap-2">
+                    <span className="truncate">{item.title}</span>
+                    <span className="shrink-0 text-xs">({item.ruleCount} rules)</span>
                   </li>
                 ))}
               </ul>
+              <p className="mt-2 text-xs">
+                Drafts produce no findings until a human approves them on the{" "}
+                <Link href="/rulebooks" className="underline hover:no-underline">
+                  rulebooks page
+                </Link>
+                .
+              </p>
             </div>
           ) : null}
 
-          <Button type="submit" disabled={pending}>
-            {pending
-              ? progress ?? "Uploading rulebooks..."
-              : `Upload rulebook${selected.length > 1 ? `s (${selected.length})` : ""}`}
-          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
+            <p className="text-xs text-slate-500">
+              {sources.length > 0
+                ? `${sources.length} file${sources.length === 1 ? "" : "s"} ready`
+                : "No files selected"}
+            </p>
+            <Button type="submit" size="lg" disabled={pending || sources.length === 0}>
+              {pending ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  {progress ?? "Uploading..."}
+                </>
+              ) : sources.length > 1 ? (
+                `Upload ${sources.length} rulebooks`
+              ) : (
+                "Upload rulebook"
+              )}
+            </Button>
+          </div>
         </form>
       </CardContent>
     </Card>
