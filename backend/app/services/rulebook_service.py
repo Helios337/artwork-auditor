@@ -105,6 +105,9 @@ def ingest_rules_from_document(
         logger.exception("Rule extraction failed for rulebook %s", rulebook.id)
         return 0, "failed"
 
+    rulebook.extraction_method = method
+    db.commit()
+
     created = 0
     for payload in rules:
         try:

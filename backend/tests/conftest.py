@@ -21,6 +21,13 @@ def make_pdf(text: str = "NET QUANTITY 250 g") -> bytes:
     return data
 
 
+@pytest.fixture(autouse=True)
+def _disable_llm(monkeypatch):
+    """Tests must never call a real model: no keys, no network, no cost."""
+    monkeypatch.setattr(settings, "llm_api_key", None)
+    monkeypatch.setattr(settings, "llm_base_url", None)
+
+
 @pytest.fixture()
 def session_factory(tmp_path):
     engine = create_engine(

@@ -21,6 +21,8 @@ class Rulebook(UUIDMixin, TimestampMixin, Base):
     storage_key: Mapped[str] = mapped_column(String(1024))
     status: Mapped[str] = mapped_column(String(32), default=ApprovalStatus.DRAFT.value)
     version: Mapped[int] = mapped_column(Integer, default=1)
+    # How the rules were read: structured block format, LLM, or none.
+    extraction_method: Mapped[str | None] = mapped_column(String(32))
     notes: Mapped[str | None] = mapped_column(String(2000))
 
     rules: Mapped[list["Rule"]] = relationship(

@@ -55,11 +55,38 @@ class LLMClient:
 
     def propose_rules(self, document_text: str) -> list[dict]:
         system = (
-            "You extract compliance rules from documents. Return JSON only, as "
-            '{"rules": [...]}. Each rule needs: code, category, requirement, '
-            "source_document, source_page, severity, validation_method, params. "
-            "Only include rules stated explicitly in the document. Never invent "
-            "citations or requirements. If unsure, omit the rule."
+            "You extract compliance rules from packaging documents. Return JSON only, "
+            'as {"rules": [...]}. Each rule needs: code, category, requirement, '
+            "source_document, source_page, severity (critical|high|medium|low), "
+            "validation_method (deterministic|semantic|visual_measure|manual), "
+            "validator, and params. Only include rules stated explicitly in the "
+            "document. Never invent citations or requirements. If unsure, omit the rule.\n\n"
+            "Allowed validator values and params:\n"
+            "- field_present: {field, label}\n"
+            "- net_quantity_qualifier: {}\n"
+            "- net_quantity_dual_unit: {}\n"
+            "- net_quantity_matches_spec: {}\n"
+            "- font_min_mm: {field, min_height_mm, label}\n"
+            "- ingredients_match_spec: {}\n"
+            "- allergen_may_contain: {}\n"
+            "- nutrition_present: {}\n"
+            "- serving_size_unit: {}\n"
+            "- servings_consistency: {}\n"
+            "- nutrition_dv: {}\n"
+            "- calories_consistency: {}\n"
+            "- macro_sum_vs_serving: {}\n"
+            "- foreign_nutrition: {}\n"
+            "- claim_conflict: {claim, conflict_terms}\n"
+            "- claim_requires_logo: {claim, logo}\n"
+            "- prohibited_terms: {terms}\n"
+            "- logo_present: {logo, min_width_mm}\n"
+            "- colour_match: {hex, delta_e}\n"
+            "- manufacturer_address: {}\n"
+            "- upc_check: {}\n"
+            "- statement_of_identity: {}\n"
+            "- brand_present: {}\n"
+            "- dieline_artwork: {}\n"
+            "Unknown validators are skipped, so use only these names."
         )
         content = self.complete(system, document_text[:12000], json_mode=True)
         if not content:

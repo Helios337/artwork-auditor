@@ -125,6 +125,8 @@ export type ChatCitation = {
 export type ChatAnswer = {
   answer: string;
   citations: ChatCitation[];
+  provider: string;
+  model: string | null;
 };
 
 export class ApiError extends Error {

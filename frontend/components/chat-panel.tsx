@@ -6,7 +6,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { api, type ChatAnswer } from "@/lib/api";
 
-type Message = { role: "user" | "assistant"; text: string; citations: string[] };
+type Message = {
+  role: "user" | "assistant";
+  text: string;
+  citations: string[];
+  provider?: string;
+  model?: string | null;
+};
 
 const SUGGESTIONS = [
   "What passed?",
@@ -39,6 +45,8 @@ export function ChatPanel({ analysisId }: { analysisId: string }) {
           role: "assistant",
           text: answer.answer,
           citations: answer.citations.map((citation) => citation.code),
+          provider: answer.provider,
+          model: answer.model,
         },
       ]);
     } catch (err) {
@@ -79,6 +87,13 @@ export function ChatPanel({ analysisId }: { analysisId: string }) {
               }
             >
               <p className="whitespace-pre-wrap">{message.text}</p>
+              {message.role === "assistant" ? (
+                <p className="mt-2 text-[10px] text-slate-400">
+                  {message.provider === "llm"
+                    ? `AI answer · ${message.model ?? "model"}`
+                    : "Rules-based answer"}
+                </p>
+              ) : null}
               {message.citations.length > 0 ? (
                 <p className="mt-2 flex flex-wrap gap-1">
                   {message.citations.map((code) => (

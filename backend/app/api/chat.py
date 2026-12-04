@@ -16,5 +16,5 @@ def ask(analysis_id: uuid.UUID, payload: ChatAskRequest, db: DbSession) -> ChatA
     run = db.get(AnalysisRun, analysis_id)
     if run is None:
         raise NotFoundError("Analysis run not found")
-    answer, citations = chat_service.ask(db, run, payload.question)
-    return ChatAnswer(answer=answer, citations=citations)
+    answer, citations, provider, model = chat_service.ask(db, run, payload.question)
+    return ChatAnswer(answer=answer, citations=citations, provider=provider, model=model)

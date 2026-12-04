@@ -183,6 +183,32 @@ samples/
 notebooks/          Colab runner
 ```
 
+## Where AI is used
+
+AI is used in two places, and it never decides compliance:
+
+| Place | What the model does | Guard |
+| --- | --- | --- |
+| Rulebook ingestion | Reads a free-form PDF or DOCX and proposes draft rules with a validator and params. | Drafts only. Nothing fires until a human approves the rulebook. Unknown validators are skipped, not guessed. |
+| Follow-up Q&A | Answers questions about a run's checks and findings, citing check codes. | Grounded on the stored checks plus facts read from the artwork. A `pass` check is described as passing. Without a key it falls back to deterministic retrieval. |
+
+The compliance verdict is never AI. Every PASS, FAIL and NEEDS_REVIEW comes from
+Python validators. `VLM_MODEL` is configurable but not wired to vision yet, so
+logo, colour and barcode checks are deterministic and measurably wrong or right.
+
+`GET /api/health` reports `llm: configured | disabled` and the active model, so
+you can confirm the key loaded without exposing it.
+
+To enable AI, copy `.env.example` to `.env` and set the key:
+
+```bash
+cp .env.example .env
+# OpenRouter: base URL https://openrouter.ai/api/v1, provider-prefixed model IDs
+LLM_BASE_URL=https://openrouter.ai/api/v1
+LLM_API_KEY=sk-or-v1-...
+LLM_MODEL=openai/gpt-4o-mini
+```
+
 ## Design decisions
 
 | Decision | Choice | Why |

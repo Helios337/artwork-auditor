@@ -18,6 +18,8 @@ class HealthResponse(BaseModel):
     version: str
     database: str
     storage: str
+    llm: str = "disabled"
+    llm_model: str | None = None
 
 
 class BBox(BaseModel):

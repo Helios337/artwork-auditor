@@ -8,3 +8,5 @@ class ChatAskRequest(BaseModel):
 class ChatAnswer(BaseModel):
     answer: str
     citations: list[dict] = []
+    provider: str = "deterministic"
+    model: str | None = None

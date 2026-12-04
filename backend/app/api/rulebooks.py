@@ -31,7 +31,7 @@ def _out(rulebook: Rulebook, rule_count: int, method: str | None = None) -> Rule
         version=rulebook.version,
         created_at=rulebook.created_at,
         rule_count=rule_count,
-        extraction_method=method,
+        extraction_method=method or rulebook.extraction_method,
     )
 
 

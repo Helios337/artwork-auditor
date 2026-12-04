@@ -148,7 +148,7 @@ def _deterministic_answer(
     return "\n\n".join(parts), citations
 
 
-def ask(db: Session, run: AnalysisRun, question: str) -> tuple[str, list[dict]]:
+def ask(db: Session, run: AnalysisRun, question: str) -> tuple[str, list[dict], str, str | None]:
     checks = check_service.build_checks(db, run)
     findings = list(db.scalars(select(Finding).where(Finding.analysis_run_id == run.id)))
     findings_by_id = {str(finding.id): finding for finding in findings}
@@ -161,35 +161,80 @@ def ask(db: Session, run: AnalysisRun, question: str) -> tuple[str, list[dict]]:
 
     answer: str | None = None
     citations: list[dict] = []
+    provider = "deterministic"
+    model: str | None = None
 
     llm = get_llm()
     if llm.available:
         summary = check_service.summarise(checks)
-        context = "\n".join(
-            f"- {check['code']} [{check['status']}, {check['severity']}] {check['requirement']}"
-            + (
-                f" Finding: {findings_by_id[str(check['finding_id'])].title}."
-                if check["finding_id"] and str(check["finding_id"]) in findings_by_id
-                else ""
+        lines = []
+        for check in checks:
+            finding = (
+                findings_by_id.get(str(check["finding_id"])) if check["finding_id"] else None
             )
-            for check in checks
+            line = (
+                f"- {check['code']} [{check['status']}, {check['severity']}] "
+                f"{check['requirement']}"
+            )
+            if finding is not None:
+                line += (
+                    f" Expected: {finding.expected or 'n/a'}."
+                    f" Detected: {finding.detected or 'n/a'}."
+                    f" {finding.title}."
+                )
+            lines.append(line)
+        context = "\n".join(lines)
+
+        fact_keys = {
+            "net_quantity",
+            "net_qualifier",
+            "net_dual_unit",
+            "barcode",
+            "serving_size",
+            "servings_per_container",
+            "allergens",
+            "claims",
+            "dominant_colours",
+            "manufacturer",
+            "address",
+        }
+        facts = "\n".join(
+            f"- {key}: {value}"
+            for key, value in field_values.items()
+            if value and key in fact_keys
         )
+
         system = (
             "You answer questions about one packaging artwork audit. Use only the "
-            "checks provided. Cite check codes. If the answer is not in the checks, "
-            "say so. Never invent a rule or a legal requirement."
+            "checks and facts provided. Cite check codes. A check with status 'pass' "
+            "passed; never describe a passing check as a failure. If the provided "
+            "data does not contain the answer, say so. Never invent a rule or a "
+            "legal requirement."
         )
         answer = llm.complete(
             system,
             f"Verdict: {run.verdict}. Summary: {summary}.\n"
-            f"Checks:\n{context}\n\nQuestion: {question}",
+            f"Checks:\n{context}\n\nFacts read from the artwork:\n{facts}\n\n"
+            f"Question: {question}",
         )
         if answer:
+            provider = "llm"
+            model = llm.model
+            # Cite only the codes the answer actually mentions.
+            checks_by_code = {check["code"]: check for check in checks}
+            mentioned = []
+            for code in re.findall(r"\b[A-Z]{2,}(?:-[A-Z0-9]+)+\b", answer):
+                if code in checks_by_code and code not in mentioned:
+                    mentioned.append(code)
+            if not mentioned:
+                mentioned = [c["code"] for c in checks if c["status"] != "pass"][:3]
             citations = [
-                _citation(check, findings_by_id.get(str(check["finding_id"])))
-                for check in checks
-                if check["status"] != "pass"
-            ][:3]
+                _citation(
+                    checks_by_code[code],
+                    findings_by_id.get(str(checks_by_code[code]["finding_id"])),
+                )
+                for code in mentioned
+            ]
 
     if not answer:
         answer, citations = _deterministic_answer(
@@ -205,4 +250,4 @@ def ask(db: Session, run: AnalysisRun, question: str) -> tuple[str, list[dict]]:
         )
     )
     db.commit()
-    return answer, citations
+    return answer, citations, provider, model
