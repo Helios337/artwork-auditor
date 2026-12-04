@@ -33,6 +33,8 @@ class RenderedPage:
     native_text: dict[str, Any] | None = None
     native_text_plain: str = ""
     spans: list[TextSpan] = field(default_factory=list)
+    is_ocr: bool = False
+    ocr_text: dict[str, Any] | None = None
 
 
 def page_count(data: bytes) -> int:
@@ -145,3 +147,20 @@ def render_image(data: bytes, dpi: int | None = None) -> RenderedPage:
             native_text=None,
             native_text_plain="",
         )
+
+
+def attach_ocr_spans(page: RenderedPage, words: list[Any], full_text: str) -> None:
+    """Replace empty spans with OCR words so extraction sees normal text."""
+    page.spans = [
+        TextSpan(
+            text=word.text,
+            bbox=word.bbox,
+            font="",
+            size_pt=0.0,
+            flags=0,
+            color=0,
+        )
+        for word in words
+    ]
+    page.native_text_plain = full_text
+    page.is_ocr = True

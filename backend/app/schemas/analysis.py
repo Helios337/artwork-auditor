@@ -41,6 +41,7 @@ class AnalysisRunRequest(BaseModel):
 
 
 class CheckOut(BaseModel):
+    rule_id: uuid.UUID
     code: str
     requirement: str
     category: str

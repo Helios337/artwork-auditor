@@ -43,6 +43,7 @@ def build_checks(db: Session, run: AnalysisRun) -> list[dict]:
 
         checks.append(
             {
+                "rule_id": str(rule.id),
                 "code": rule.code,
                 "requirement": rule.requirement,
                 "category": rule.category,

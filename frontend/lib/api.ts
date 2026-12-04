@@ -95,6 +95,7 @@ export type FindingList = {
 };
 
 export type Check = {
+  rule_id: string;
   code: string;
   requirement: string;
   category: string;

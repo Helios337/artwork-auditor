@@ -18,6 +18,7 @@ from app.models.finding import Evidence, Finding
 from app.models.product import ProductSpecification
 from app.models.rulebook import Rule
 from app.rules.compliance_engine import evaluate
+from app.vision import ocr_engine as ocr
 from app.vision import pdf_parser
 
 logger = logging.getLogger(__name__)
@@ -138,6 +139,28 @@ def process_run(run_id: uuid.UUID) -> None:
             else:
                 pages = [pdf_parser.render_image(data)]
 
+            # Pages without a text layer are read with OCR before extraction.
+            engine = ocr.get_ocr_engine()
+            for page in pages:
+                if page.spans:
+                    continue
+                result = engine.recognize(page.png)
+                if result.is_empty:
+                    continue
+                pdf_parser.attach_ocr_spans(page, result.words, result.full_text)
+                page.ocr_text = {
+                    "engine": result.engine,
+                    "mean_confidence": result.mean_confidence,
+                    "words": [
+                        {
+                            "text": word.text,
+                            "bbox": list(word.bbox),
+                            "confidence": word.confidence,
+                        }
+                        for word in result.words
+                    ],
+                }
+
             db.execute(delete(ArtworkPage).where(ArtworkPage.artwork_id == artwork.id))
             page_rows: dict[int, ArtworkPage] = {}
             for page in pages:
@@ -151,6 +174,7 @@ def process_run(run_id: uuid.UUID) -> None:
                     dpi=page.dpi or None,
                     storage_key=key,
                     native_text=page.native_text,
+                    ocr_text=page.ocr_text,
                 )
                 db.add(row)
                 page_rows[page.page_number] = row
@@ -179,7 +203,7 @@ def process_run(run_id: uuid.UUID) -> None:
                         raw_text=(value.raw or "")[:4000] or None,
                         confidence=value.confidence,
                         bbox=value.bbox,
-                        source="pdf_text",
+                        source=value.meta.get("source", "pdf_text"),
                     )
                 )
 
@@ -191,22 +215,31 @@ def process_run(run_id: uuid.UUID) -> None:
             # every declaration as "missing" would be confidently wrong.
             has_text = len(extraction.full_text.strip()) >= 10 or bool(extraction.nutrition)
             if not has_text:
+                ocr_configured = engine.name != "none"
                 db.add(
                     Finding(
                         analysis_run_id=run.id,
                         code="SYS-NO-TEXT",
                         title="Artwork has no machine-readable text",
                         description=(
-                            "No text layer was found on the artwork. Automated checks were "
-                            "skipped because reporting every declaration as missing would be "
-                            "a false alarm. Supply a vector PDF or enable OCR."
+                            "No text layer and no readable OCR text was found on the artwork. "
+                            "Automated checks were skipped because reporting every declaration "
+                            "as missing would be a false alarm."
+                            if ocr_configured
+                            else "No text layer was found and OCR is not configured. Automated "
+                            "checks were skipped because reporting every declaration as missing "
+                            "would be a false alarm."
                         ),
-                        expected="A vector PDF with live text, or OCR-enabled processing.",
+                        expected="A vector PDF with live text, or a clear scan for OCR.",
                         detected="No extractable text",
                         severity="high",
                         confidence=0.9,
                         status=FindingStatus.NEEDS_REVIEW.value,
-                        recommended_fix="Upload the vector artwork or enable OCR.",
+                        recommended_fix=(
+                            "Upload the vector artwork or a clearer scan."
+                            if ocr_configured
+                            else "Upload the vector artwork or enable OCR."
+                        ),
                     )
                 )
                 run.inputs_snapshot = {
@@ -233,8 +266,27 @@ def process_run(run_id: uuid.UUID) -> None:
             rules = list(db.scalars(select(Rule).where(Rule.id.in_(rule_ids)))) if rule_ids else []
             result = evaluate(extraction, spec_data, rules)
 
-            db.execute(delete(Finding).where(Finding.analysis_run_id == run.id))
             rules_by_code = {rule.code: rule for rule in rules}
+
+            # OCR text is noisier than a native text layer. Any text-derived
+            # finding from an OCR page is routed to review, never confirmed.
+            ocr_pages = [page.page_number for page in pages if page.is_ocr]
+            if ocr_pages:
+                visual_only = {"logo_present", "colour_match", "dieline_artwork", "upc_check"}
+                for draft in result.findings:
+                    rule = rules_by_code.get(draft.code)
+                    validator = (rule.params or {}).get("validator") if rule else None
+                    if validator in visual_only:
+                        continue
+                    if draft.status == FindingStatus.OPEN.value:
+                        draft.status = FindingStatus.NEEDS_REVIEW.value
+                        draft.confidence = min(draft.confidence, 0.6)
+                        draft.description = (
+                            draft.description.rstrip()
+                            + " Read from OCR; confirm against the artwork."
+                        )
+
+            db.execute(delete(Finding).where(Finding.analysis_run_id == run.id))
 
             for draft in result.findings:
                 rule = rules_by_code.get(draft.code)
@@ -284,6 +336,7 @@ def process_run(run_id: uuid.UUID) -> None:
                 "checks_run": result.checks_run,
                 "skipped": result.skipped,
                 "findings": len(result.findings),
+                "ocr_pages": ocr_pages,
             }
             run.stage = "complete"
             run.verdict = verdict

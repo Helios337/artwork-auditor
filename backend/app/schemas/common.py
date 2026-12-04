@@ -20,6 +20,8 @@ class HealthResponse(BaseModel):
     storage: str
     llm: str = "disabled"
     llm_model: str | None = None
+    ocr: str = "disabled"
+    ocr_engine: str | None = None
 
 
 class BBox(BaseModel):

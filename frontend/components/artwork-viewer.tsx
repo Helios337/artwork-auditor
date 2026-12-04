@@ -50,6 +50,11 @@ export function ArtworkViewer({
             <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-2 text-xs text-slate-500">
               <span>
                 Page {page.page_number} - {page.width_px}x{page.height_px}px
+                {page.has_native_text
+                  ? " - native text"
+                  : page.has_ocr_text
+                    ? " - OCR text"
+                    : " - raster only"}
               </span>
               <span className="flex items-center gap-3">
                 <span className="flex items-center gap-1">

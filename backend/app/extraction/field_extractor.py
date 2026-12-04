@@ -99,6 +99,7 @@ class PageText:
     text: str
     compact: str
     spans: list[TextSpan]
+    is_ocr: bool = False
 
     @property
     def scale(self) -> float:
@@ -151,6 +152,7 @@ def _build_page(page: RenderedPage) -> PageText:
         text=text,
         compact=compact_text(text),
         spans=page.spans,
+        is_ocr=page.is_ocr,
     )
 
 
@@ -173,6 +175,9 @@ def _extract_net_quantity(page: PageText) -> Field:
         return Field("net_quantity", None, None, None, 0.0, page.page_number)
 
     size_pt, text, span = best
+    meta: dict[str, Any] = {}
+    if size_pt > 0:
+        meta = {"size_pt": round(size_pt, 2), "size_mm": round(size_pt * 25.4 / 72, 2)}
     return Field(
         name="net_quantity",
         value=text,
@@ -180,7 +185,7 @@ def _extract_net_quantity(page: PageText) -> Field:
         bbox=_to_px(span.bbox, page.scale),
         confidence=0.95,
         page_number=page.page_number,
-        meta={"size_pt": round(size_pt, 2), "size_mm": round(size_pt * 25.4 / 72, 2)},
+        meta=meta,
     )
 
 
@@ -255,6 +260,16 @@ def _extract_nutrition(page: PageText) -> dict[str, Nutrient]:
     return nutrition
 
 
+def _size_meta(span: TextSpan | None) -> dict[str, Any]:
+    """Physical type size. OCR has no scale, so it contributes no size."""
+    if span is None or span.size_pt <= 0:
+        return {}
+    return {
+        "size_pt": round(span.size_pt, 2),
+        "size_mm": round(span.size_pt * 25.4 / 72, 2),
+    }
+
+
 def _extract_page(page: PageText) -> tuple[dict[str, Field], dict[str, Nutrient]]:
     fields: dict[str, Field] = {}
     text = page.text
@@ -298,10 +313,7 @@ def _extract_page(page: PageText) -> tuple[dict[str, Field], dict[str, Nutrient]
         _to_px(ingredient_span.bbox, page.scale) if ingredient_span else None,
         0.9 if ingredients else 0.0,
         page.page_number,
-        meta={
-            "size_pt": round(ingredient_span.size_pt, 2) if ingredient_span else None,
-            "size_mm": round(ingredient_span.size_pt * 25.4 / 72, 2) if ingredient_span else None,
-        },
+        meta=_size_meta(ingredient_span),
     )
 
     allergens = re.search(
@@ -315,10 +327,7 @@ def _extract_page(page: PageText) -> tuple[dict[str, Field], dict[str, Nutrient]
         _to_px(allergen_span.bbox, page.scale) if allergen_span else None,
         0.9 if allergens else 0.0,
         page.page_number,
-        meta={
-            "size_pt": round(allergen_span.size_pt, 2) if allergen_span else None,
-            "size_mm": round(allergen_span.size_pt * 25.4 / 72, 2) if allergen_span else None,
-        },
+        meta=_size_meta(allergen_span),
     )
 
     claims = [phrase for phrase in CLAIM_PHRASES if compact_text(phrase) in page.compact]
@@ -401,6 +410,17 @@ def _extract_page(page: PageText) -> tuple[dict[str, Field], dict[str, Nutrient]
     )
 
     nutrition = _extract_nutrition(page)
+
+    source = "ocr" if page.is_ocr else "pdf_text"
+    factor = 0.9 if page.is_ocr else 1.0
+    for field_value in fields.values():
+        field_value.meta["source"] = source
+        if field_value.confidence:
+            field_value.confidence = round(field_value.confidence * factor, 2)
+    for nutrient in nutrition.values():
+        if nutrient.confidence:
+            nutrient.confidence = round(nutrient.confidence * factor, 2)
+
     return fields, nutrition
 
 

@@ -17,12 +17,18 @@ Status legend: done, in progress, planned.
 Done:
 - PDF page count and rendering at configurable DPI.
 - PDF-native text extraction with font name, size in points, colour and bbox.
+- PaddleOCR for raster images and flattened PDFs, with per-word confidence and
+  pixel-space boxes.
 - Raster image wrapping and quality metrics (sharpness, contrast, resolution).
 - Rendered pages stored in object storage and served to the UI.
-- Artwork viewer with zoom and evidence bounding-box overlay.
+- Artwork viewer with zoom and evidence bounding-box overlay, labelled native,
+  OCR or raster.
+- No-text guard: a page with neither native text nor readable OCR returns one
+  review finding instead of a cascade of false "missing" failures.
+- OCR findings are always routed to review; typography is never measured from
+  OCR.
 
 Remaining:
-- PaddleOCR integration and OCR word boxes for raster artwork.
 - Deskew and perspective correction with OpenCV.
 - Multi-panel grouping (front/back/side as one logical artwork).
 - OCR accuracy measurement against the sample corpus.

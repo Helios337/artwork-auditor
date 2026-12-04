@@ -96,9 +96,9 @@ export function ChatPanel({ analysisId }: { analysisId: string }) {
               ) : null}
               {message.citations.length > 0 ? (
                 <p className="mt-2 flex flex-wrap gap-1">
-                  {message.citations.map((code) => (
+                  {message.citations.map((code, index) => (
                     <span
-                      key={code}
+                      key={`${code}-${index}`}
                       className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] text-slate-500"
                     >
                       {code}

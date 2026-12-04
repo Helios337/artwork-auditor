@@ -43,7 +43,7 @@ export function ChecksPanel({ checks }: { checks: ChecksResponse }) {
       <CardContent className="p-0">
         <ul className="divide-y divide-slate-100">
           {checks.items.map((check) => (
-            <li key={check.code} className="flex items-start gap-3 px-5 py-3">
+            <li key={check.rule_id} className="flex items-start gap-3 px-5 py-3">
               <Badge variant={STATUS_VARIANT[check.status]} className="mt-0.5 shrink-0">
                 {STATUS_LABEL[check.status]}
               </Badge>

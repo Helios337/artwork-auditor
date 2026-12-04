@@ -38,7 +38,7 @@ mechanical part and shows its work, so a human can focus on judgement calls.
 
 | Capability | Detail |
 | --- | --- |
-| Reads artwork | PDF text layer with font name, size in points, colour and bounding box. Raster files are supported but flagged when unreadable. |
+| Reads artwork | PDF text layer with font name, size in points, colour and bounding box. Raster images and flattened PDFs are read with PaddleOCR; boxes are in pixels and physical type size is never claimed from OCR. |
 | Reads visual facts | Barcode decoding (UPC-A and EAN-13), dominant colour palette in CIELAB, logo presence against a per-brand asset library. |
 | Reads rules | Rulebooks as PDF or Word. A structured block format is parsed deterministically; free-form documents are proposed as drafts by an LLM. |
 | Reads product data | Approved content sheets (xlsx) become a versioned product specification. |
@@ -195,6 +195,7 @@ AI is used in two places, and it never decides compliance:
 The compliance verdict is never AI. Every PASS, FAIL and NEEDS_REVIEW comes from
 Python validators. `VLM_MODEL` is configurable but not wired to vision yet, so
 logo, colour and barcode checks are deterministic and measurably wrong or right.
+OCR is PaddleOCR, not an LLM, and its output is treated as low-trust text.
 
 `GET /api/health` reports `llm: configured | disabled` and the active model, so
 you can confirm the key loaded without exposing it.
@@ -224,9 +225,11 @@ LLM_MODEL=openai/gpt-4o-mini
 
 ## Limitations
 
-- **No OCR yet.** The pipeline reads the PDF text layer. A flattened or scanned
-  artwork returns one `NEEDS_REVIEW` finding instead of a cascade of false
-  "missing" failures. OCR is the next milestone.
+- **OCR is enabled, but OCR text is noisier than a native layer.** Flattened
+  PDFs and images are read with PaddleOCR. Any text-derived finding from an OCR
+  page is routed to review, never confirmed, because recognition on dense
+  packaging copy is not reliable enough to assert a failure. Typography is never
+  measured from OCR: a scan has no known scale.
 - **Logo detection is scaffolded.** No brand assets ship with the repo, so logo
   rules return `NEEDS_REVIEW` until templates are added to
   `backend/var/brand_assets/logos/`.
