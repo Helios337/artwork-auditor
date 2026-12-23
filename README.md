@@ -51,16 +51,18 @@ mechanical part and shows its work, so a human can focus on judgement calls.
 
 ## How it works
 
-```
-upload artwork ──► render pages ──► extract text + visual facts
-                                          │
-upload rules   ──► parse / approve ──► deterministic validators
-                                          │
-approved spec  ──► version + hash ──► findings + evidence
-                                          │
-                                    PASS / FAIL / NEEDS_REVIEW
-                                          │
-                                    human review + Q&A
+```mermaid
+flowchart TD
+    art["Upload the artwork"] --> pages["Render the pages"]
+    pages --> facts["Extract text and visual facts"]
+    rules["Upload the rules"] --> approve["Parse and approve"]
+    spec["Approved specification"] --> version["Version and hash"]
+    facts --> validators["Deterministic validators"]
+    approve --> validators
+    version --> validators
+    validators --> findings["Findings with evidence"]
+    findings --> verdict{"PASS, FAIL or<br/>NEEDS_REVIEW"}
+    verdict --> human["Human review and Q&A"]
 ```
 
 The LLM never makes a compliance decision. It proposes draft rules and writes
